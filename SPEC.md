@@ -7,7 +7,7 @@
 ### Backend
 - **Python** 3.14+ (управление зависимостями через `uv`)
 - **FastAPI** + **Pydantic v2** (`pydantic-settings`)
-- **PostgreSQL** (локально через `docker-compose.yml`)
+- **PostgreSQL 18** (локально через `docker-compose.yml`)
 - **psycopg** v3 (async + `psycopg_pool`, чистый SQL без ORM)
 - **yoyo-migrations** (SQL-миграции)
 - **fsrs** (`py-fsrs`) — алгоритм интервального повторения
@@ -16,7 +16,7 @@
 - **ruff**
 - **mypy** (strict)
 - **wemake-python-styleguide** (`flake8`)
-- **pytest** + **pytest-asyncio**
+- **pytest** + **pytest-asyncio** + **zapros** + **testcontainers**
 
 ### Frontend
 - TODO (реализуется отдельным этапом после готовности бэкенда)

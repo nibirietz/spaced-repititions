@@ -7,16 +7,16 @@
 
 ## Этап 0. Инфраструктура и каркас проекта
 
-- [ ] Инициализировать проект через `uv` (`pyproject.toml`, структура `src/spaced_repetitions/` и `tests/`).
-- [ ] Подключить зависимости:
+- [x] Инициализировать проект через `uv` (`pyproject.toml`, структура `src/spaced_repetitions/` и `tests/`).
+- [x] Подключить зависимости:
   - основные: `fastapi`, `uvicorn`, `pydantic`, `pydantic-settings`, `psycopg[binary,pool]`, `yoyo-migrations`, `fsrs`;
-  - dev: `pytest`, `pytest-asyncio`, `httpx`, `ruff`, `mypy`, `wemake-python-styleguide` (`flake8`).
-- [ ] Настроить конфигурацию инструментов:
+  - dev: `pytest`, `pytest-asyncio`, `zapros`, `testcontainers`, `ruff`, `mypy`, `wemake-python-styleguide` (`flake8`).
+- [x] Настроить конфигурацию инструментов:
   - `ruff` и `mypy` (strict) в `pyproject.toml`;
   - `flake8` + `wemake-python-styleguide` в `setup.cfg`;
   - проверить совместимость всех линтеров с Python 3.14.
-- [ ] Добавить `docker-compose.yml` с локальным PostgreSQL и `.env.example`.
-- [ ] Реализовать `src/spaced_repetitions/config.py` (`Settings`: `DATABASE_URL`, `CARDS_DIR`, параметры FSRS).
+- [x] Добавить `docker-compose.yml` с локальным PostgreSQL и `.env.example`.
+- [x] Реализовать `src/spaced_repetitions/config.py` (`Settings`: `DATABASE_URL`, `CARDS_DIR`, параметры FSRS).
 
 ---
 
@@ -86,9 +86,9 @@
   - `/api/decks` (`POST`, `GET`, `GET /{id}`, `PATCH /{id}`, `DELETE /{id}`, `GET /{id}/cards`, `GET /{id}/cards/next`);
   - `/api/cards` (`POST`, `GET`, `GET /{id}`, `PATCH /{id}`, `DELETE /{id}`, `POST /{id}/review`, `GET /{id}/reviews`).
 - [ ] Реализовать `src/spaced_repetitions/main.py` — фабрика приложения + `lifespan` (инициализация пула соединений и директории `CARDS_DIR`).
-- [ ] Написать юнит-тесты API-слоя (`tests/unit/api/`) через `httpx.AsyncClient`.
-- [ ] Написать интеграционные тесты (`tests/integration/`) для PostgreSQL-репозиториев и миграций.
-- [ ] Поднять PostgreSQL в Docker, применить миграции `yoyo`, прогнать весь набор тестов и smoke-тест API.
+- [ ] Написать юнит-тесты API-слоя (`tests/unit/api/`) через `zapros` (`AsyncClient` + `AsgiHandler`).
+- [ ] Написать интеграционные тесты (`tests/integration/`) для PostgreSQL-репозиториев и миграций через `testcontainers` (`postgres:18-alpine`).
+- [ ] Поднять PostgreSQL 18 в Docker, применить миграции `yoyo`, прогнать весь набор тестов и smoke-тест API.
 
 ---
 

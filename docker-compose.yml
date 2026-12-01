@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: spaced_repetitions_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sr_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sr_password}
+      POSTGRES_DB: ${POSTGRES_DB:-spaced_repetitions}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sr_user} -d ${POSTGRES_DB:-spaced_repetitions}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
