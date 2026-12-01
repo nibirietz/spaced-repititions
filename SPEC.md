@@ -1,45 +1,178 @@
-Локальный сайт для интервального повторения.
+# Spaced Repetitions — Спецификация
 
-#### Технологии
-##### Backend:
-- Python (3.14+)
-- FastAPI
-- PostgreSQL
-- msgspec
-###### Вспомогательное
-- ruff
-- mypy
-- wemake-python-styleguide
-##### Frontend
-- TODO
+Локальный сайт для интервального повторения карточек по алгоритму **FSRS**.
 
-Карточки хранятся в md формате.
+## Технологии
 
-Примерная архитектура:
+### Backend
+- **Python** 3.14+ (управление зависимостями через `uv`)
+- **FastAPI** + **Pydantic v2** (`pydantic-settings`)
+- **PostgreSQL** (локально через `docker-compose.yml`)
+- **psycopg** v3 (async + `psycopg_pool`, чистый SQL без ORM)
+- **yoyo-migrations** (SQL-миграции)
+- **fsrs** (`py-fsrs`) — алгоритм интервального повторения
+
+### Качество кода и тестирование
+- **ruff**
+- **mypy** (strict)
+- **wemake-python-styleguide** (`flake8`)
+- **pytest** + **pytest-asyncio**
+
+### Frontend
+- TODO (реализуется отдельным этапом после готовности бэкенда)
+
+---
+
+## Хранение данных
+
+Используется гибридное хранение:
+
+1. **Контент карточек — `.md`-файлы на диске** (для простого экспорта, резервного копирования и портативности):
+   - Директория хранения задаётся через настройку `CARDS_DIR`.
+   - Путь к файлу: `<CARDS_DIR>/<deck_id>/<card_id>.md` (использование UUID защищает от поломки путей при переименовании колод и карточек).
+   - Формат файла использует HTML-комментарии как маркеры секций, чтобы не конфликтовать с Markdown-разделителем `---` внутри текста карточки:
+
+```markdown
+<!-- card:front -->
+Вопрос в формате Markdown...
+
+<!-- card:back -->
+Ответ в формате Markdown...
+```
+
+2. **Метаданные, расписание FSRS и история повторений — PostgreSQL:**
+   - В БД хранятся колоды, метаданные карточек, относительный `file_path`, теги, параметры алгоритма FSRS и логи повторений.
+   - Согласованность между PostgreSQL и `.md`-файлами обеспечивается в слое `service/` (откат/удаление файла при ошибке записи в БД).
+
+---
+
+## Архитектура
+
+Соблюдается слоистая архитектура с направлением зависимостей к домену (`api` → `service` → `domain` ← `repository`). Обязательно наличие юнит-тестов для проверки бизнес-логики.
+
+```text
+migrations/
+├── 0001_initial.sql
+└── 0001_initial.rollback.sql
 src/
-- spaced-repititions/
-- - repository/
-- - domain/
-- - router.py
-- - main.py
+└── spaced_repetitions/
+    ├── config.py
+    ├── main.py
+    ├── domain/
+    │   ├── models.py          # Доменные сущности и value objects
+    │   ├── exceptions.py      # Доменные исключения
+    │   ├── ports.py           # Protocol-интерфейсы репозиториев, хранилища и планировщика
+    │   └── scheduler.py       # FsrsScheduler (обёртка над py-fsrs)
+    ├── repository/
+    │   ├── db.py              # AsyncConnectionPool и управление транзакциями
+    │   ├── decks.py           # PostgresDeckRepository
+    │   ├── cards.py           # PostgresCardRepository
+    │   ├── reviews.py         # PostgresReviewLogRepository
+    │   └── markdown_store.py  # Чтение/запись/удаление .md-файлов
+    ├── service/
+    │   ├── decks.py           # DeckService
+    │   ├── cards.py           # CardService (координация PG + .md)
+    │   └── review.py          # ReviewService (выдача следующей карточки, FSRS, лог)
+    └── api/
+        ├── schemas.py         # Pydantic-схемы запросов и ответов
+        ├── dependencies.py    # FastAPI DI
+        ├── errors.py          # Маппинг доменных исключений в HTTP-коды
+        └── router.py          # HTTP-роуты
 tests/
+├── unit/
+│   ├── domain/
+│   ├── repository/
+│   ├── service/
+│   └── api/
+└── integration/
+```
 
-Соблюдай слоистую архитектуру. Обязательно напиши юнит-тесты для проверки логики.
+---
 
-#### Доменные модели
-##### Карточка
-- id
-- name
-- text
-##### Колода
-- id
-- name
-- cards
+## Доменные модели
 
-#### Роуты:
-GET /api/card/{id} - карточка с конкретным id
-GET /api/cards - все карточки
-POST /api/card - добавить карточку
-GET /api/deck/{id}/cards - карточки из определённой колоды
-GET /api/card - карточка, искомая по опциональным параметрам: name, deck_name, tag
-GET /api/deck/{id}/card/next - получение следующей карточки по алгоритму
+### Колода (`Deck`)
+- `id: UUID`
+- `name: str` (уникальное)
+- `description: str`
+- `created_at: datetime`
+- `updated_at: datetime`
+
+### Карточка (`Card`)
+- `id: UUID`
+- `deck_id: UUID`
+- `name: str`
+- `file_path: str`
+- `content: CardContent` (`front: str`, `back: str` — загружаются из `.md`)
+- `tags: tuple[str, ...]`
+- `schedule: CardSchedule` (состояние FSRS):
+  - `state: CardState` (`learning` | `review` | `relearning`)
+  - `step: int | None`
+  - `stability: float | None`
+  - `difficulty: float | None`
+  - `due_at: datetime`
+  - `last_review_at: datetime | None`
+  - `reps: int`
+  - `lapses: int`
+- `created_at: datetime`
+- `updated_at: datetime`
+
+### Запись повторения (`ReviewLog`)
+- `id: UUID`
+- `card_id: UUID`
+- `rating: Rating` (`1=again`, `2=hard`, `3=good`, `4=easy`)
+- `reviewed_at: datetime`
+- `state_before: CardState`
+- `stability_before: float | None`
+- `difficulty_before: float | None`
+- `scheduled_days: int`
+- `review_duration_ms: int | None`
+
+---
+
+## Схема БД (PostgreSQL)
+
+- **`decks`**: `id (PK)`, `name (UNIQUE)`, `description`, `created_at`, `updated_at`.
+- **`cards`**: `id (PK)`, `deck_id (FK -> decks.id ON DELETE CASCADE)`, `name`, `file_path (UNIQUE)`, `tags (TEXT[])`, `state`, `step`, `stability`, `difficulty`, `due_at`, `last_review_at`, `reps`, `lapses`, `created_at`, `updated_at`.
+- **`review_logs`**: `id (PK)`, `card_id (FK -> cards.id ON DELETE CASCADE)`, `rating`, `reviewed_at`, `state_before`, `stability_before`, `difficulty_before`, `scheduled_days`, `review_duration_ms`.
+
+Индексы:
+- `(deck_id, due_at)` на `cards` — выбор следующей карточки к повторению;
+- `GIN (tags)` на `cards` — фильтрация по тегам;
+- `(name)` на `cards` — поиск по имени;
+- `(card_id, reviewed_at DESC)` на `review_logs` — история повторений.
+
+---
+
+## Роуты API
+
+### Колоды
+- `POST /api/decks` — создать колоду
+- `GET /api/decks` — список всех колод (со статистикой по карточкам)
+- `GET /api/decks/{deck_id}` — получить колоду по ID
+- `PATCH /api/decks/{deck_id}` — обновить колоду
+- `DELETE /api/decks/{deck_id}` — удалить колоду (включая `.md`-файлы её карточек)
+
+### Карточки
+- `POST /api/cards` — создать карточку (`deck_id`, `name`, `front`, `back`, `tags`)
+- `GET /api/cards` — получить карточки с опциональными фильтрами: `name`, `deck_id`, `deck_name`, `tag`
+- `GET /api/cards/{card_id}` — получить карточку с конкретным ID (включая `front` и `back`)
+- `PATCH /api/cards/{card_id}` — обновить карточку
+- `DELETE /api/cards/{card_id}` — удалить карточку (из БД и с диска)
+- `GET /api/decks/{deck_id}/cards` — все карточки определённой колоды
+
+### Интервальное повторение (FSRS)
+- `GET /api/decks/{deck_id}/cards/next` — следующая карточка к повторению (`due_at <= now()`, сортировка по `due_at ASC`; `204 No Content`, если на текущий момент карточек нет)
+- `POST /api/cards/{card_id}/review` — зафиксировать оценку повторения (`rating`, опционально `review_duration_ms`), пересчитать расписание по FSRS и сохранить запись в `review_logs`
+- `GET /api/cards/{card_id}/reviews` — история повторений карточки
+
+---
+
+## Порядок реализации
+
+1. Инфраструктура (`pyproject.toml`, линтеры, `docker-compose.yml`, `config.py`)
+2. Слой БД и файлового хранилища (`migrations/`, `repository/`)
+3. Слой домена и FSRS (`domain/`) + юнит-тесты
+4. Слой сервисов (`service/`) + юнит-тесты
+5. Слой контроллера (`api/`, `main.py`) + тесты API и интеграционная проверка
+6. Frontend (отдельный этап)
