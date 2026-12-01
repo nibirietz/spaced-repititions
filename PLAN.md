@@ -22,18 +22,18 @@
 
 ## Этап 1. База данных и слой `repository/`
 
-- [ ] Написать начальную SQL-миграцию `migrations/0001_initial.sql` и откат `migrations/0001_initial.rollback.sql` для `yoyo-migrations`:
+- [x] Написать начальную SQL-миграцию `migrations/0001_initial.sql` и откат `migrations/0001_initial.rollback.sql` для `yoyo-migrations`:
   - таблицы `decks`, `cards`, `review_logs`;
   - индексы `(deck_id, due_at)`, `GIN (tags)`, `(name)`, `(card_id, reviewed_at DESC)`.
-- [ ] Реализовать `src/spaced_repetitions/repository/db.py`:
+- [x] Реализовать `src/spaced_repetitions/repository/db.py`:
   - управление `AsyncConnectionPool` (`psycopg_pool`);
   - контекстный менеджер транзакций.
-- [ ] Реализовать `src/spaced_repetitions/repository/markdown_store.py`:
+- [x] Реализовать `src/spaced_repetitions/repository/markdown_store.py`:
   - чтение/запись/удаление `.md`-файлов по формату `<!-- card:front -->` / `<!-- card:back -->`;
   - защита от выхода за пределы `CARDS_DIR` (path traversal);
   - атомарная запись файлов.
-- [ ] Написать юнит-тесты для `MarkdownCardStore` (через `tmp_path`).
-- [ ] Реализовать PostgreSQL-репозитории на чистом SQL (`psycopg` v3 async):
+- [x] Написать юнит-тесты для `MarkdownCardStore` (через `tmp_path`).
+- [x] Реализовать PostgreSQL-репозитории на чистом SQL (`psycopg` v3 async):
   - `src/spaced_repetitions/repository/decks.py` (`PostgresDeckRepository`);
   - `src/spaced_repetitions/repository/cards.py` (`PostgresCardRepository`);
   - `src/spaced_repetitions/repository/reviews.py` (`PostgresReviewLogRepository`).
