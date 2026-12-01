@@ -1,0 +1,112 @@
+# План разработки: Spaced Repetitions
+
+Поэтапный план реализации бэкенда на основе [SPEC.md](./SPEC.md).
+Порядок разработки: **Инфраструктура → БД → Домен → Сервисы → Контроллер → Frontend**.
+
+---
+
+## Этап 0. Инфраструктура и каркас проекта
+
+- [ ] Инициализировать проект через `uv` (`pyproject.toml`, структура `src/spaced_repetitions/` и `tests/`).
+- [ ] Подключить зависимости:
+  - основные: `fastapi`, `uvicorn`, `pydantic`, `pydantic-settings`, `psycopg[binary,pool]`, `yoyo-migrations`, `fsrs`;
+  - dev: `pytest`, `pytest-asyncio`, `httpx`, `ruff`, `mypy`, `wemake-python-styleguide` (`flake8`).
+- [ ] Настроить конфигурацию инструментов:
+  - `ruff` и `mypy` (strict) в `pyproject.toml`;
+  - `flake8` + `wemake-python-styleguide` в `setup.cfg`;
+  - проверить совместимость всех линтеров с Python 3.14.
+- [ ] Добавить `docker-compose.yml` с локальным PostgreSQL и `.env.example`.
+- [ ] Реализовать `src/spaced_repetitions/config.py` (`Settings`: `DATABASE_URL`, `CARDS_DIR`, параметры FSRS).
+
+---
+
+## Этап 1. База данных и слой `repository/`
+
+- [ ] Написать начальную SQL-миграцию `migrations/0001_initial.sql` и откат `migrations/0001_initial.rollback.sql` для `yoyo-migrations`:
+  - таблицы `decks`, `cards`, `review_logs`;
+  - индексы `(deck_id, due_at)`, `GIN (tags)`, `(name)`, `(card_id, reviewed_at DESC)`.
+- [ ] Реализовать `src/spaced_repetitions/repository/db.py`:
+  - управление `AsyncConnectionPool` (`psycopg_pool`);
+  - контекстный менеджер транзакций.
+- [ ] Реализовать `src/spaced_repetitions/repository/markdown_store.py`:
+  - чтение/запись/удаление `.md`-файлов по формату `<!-- card:front -->` / `<!-- card:back -->`;
+  - защита от выхода за пределы `CARDS_DIR` (path traversal);
+  - атомарная запись файлов.
+- [ ] Написать юнит-тесты для `MarkdownCardStore` (через `tmp_path`).
+- [ ] Реализовать PostgreSQL-репозитории на чистом SQL (`psycopg` v3 async):
+  - `src/spaced_repetitions/repository/decks.py` (`PostgresDeckRepository`);
+  - `src/spaced_repetitions/repository/cards.py` (`PostgresCardRepository`);
+  - `src/spaced_repetitions/repository/reviews.py` (`PostgresReviewLogRepository`).
+
+---
+
+## Этап 2. Слой `domain/`
+
+- [ ] Реализовать `src/spaced_repetitions/domain/models.py`:
+  - иммутабельные модели (`dataclass(frozen=True, slots=True)`): `Deck`, `DeckStats`, `Card`, `CardContent`, `CardSchedule`, `ReviewLog`;
+  - перечисления: `CardState`, `Rating`.
+- [ ] Реализовать `src/spaced_repetitions/domain/exceptions.py`:
+  - `DomainError`, `NotFoundError`, `ConflictError`, `StorageError`, `ValidationError`.
+- [ ] Описать `Protocol`-интерфейсы в `src/spaced_repetitions/domain/ports.py`:
+  - `DeckRepository`, `CardRepository`, `ReviewLogRepository`, `CardContentStorage`, `Scheduler`, `UnitOfWork` / транзакционный порт.
+- [ ] Реализовать `src/spaced_repetitions/domain/scheduler.py`:
+  - `FsrsScheduler` поверх `py-fsrs` с конвертацией между доменными моделями и структурами библиотеки.
+- [ ] Написать юнит-тесты для `domain/` (`tests/unit/domain/`):
+  - проверка пересчёта FSRS для всех оценок (`again`, `hard`, `good`, `easy`);
+  - рост интервалов, обработка lapses, детерминированность по переданному `now`.
+
+---
+
+## Этап 3. Слой `service/`
+
+- [ ] Реализовать `src/spaced_repetitions/service/decks.py` (`DeckService`):
+  - создание, получение, список со статистикой, обновление, удаление колоды (с очисткой `.md`-файлов карточек).
+- [ ] Реализовать `src/spaced_repetitions/service/cards.py` (`CardService`):
+  - CRUD карточек и фильтрация (`name`, `deck_id`, `deck_name`, `tag`);
+  - гарантия консистентности PostgreSQL и `.md`-файлов:
+    - создание: запись `.md` → вставка в БД (при ошибке БД — удаление файла);
+    - обновление: резервная копия `.md` → обновление `.md` → обновление в БД (при ошибке БД — откат файла);
+    - удаление: удаление в БД → удаление `.md`-файла.
+- [ ] Реализовать `src/spaced_repetitions/service/review.py` (`ReviewService`):
+  - `get_next_card(deck_id, now)` — выбор ближайшей просроченной/готовой карточки (`due_at <= now`, `ORDER BY due_at ASC`) и загрузка контента из `.md`;
+  - `review_card(card_id, rating, review_duration_ms, now)` — пересчёт через `Scheduler`, сохранение обновлённого расписания и `ReviewLog` в одной транзакции;
+  - `get_review_history(card_id)` — история повторений карточки.
+- [ ] Написать юнит-тесты для всех сервисов (`tests/unit/service/`) на in-memory фейках:
+  - позитивные сценарии;
+  - граничные случаи и ошибки (дубликат колоды, несуществующая карточка/колода, откат `.md` при ошибке БД, отсутствие due-карточек).
+
+---
+
+## Этап 4. Слой `api/` и сквозная проверка
+
+- [ ] Реализовать `src/spaced_repetitions/api/schemas.py` — Pydantic v2 DTO для всех запросов и ответов.
+- [ ] Реализовать `src/spaced_repetitions/api/errors.py` — обработчики доменных исключений (`404`, `409`, `422`, `500`).
+- [ ] Реализовать `src/spaced_repetitions/api/dependencies.py` — FastAPI DI (пул БД, хранилище, планировщик, сервисы).
+- [ ] Реализовать `src/spaced_repetitions/api/router.py` — все эндпоинты из [SPEC.md](./SPEC.md):
+  - `/api/decks` (`POST`, `GET`, `GET /{id}`, `PATCH /{id}`, `DELETE /{id}`, `GET /{id}/cards`, `GET /{id}/cards/next`);
+  - `/api/cards` (`POST`, `GET`, `GET /{id}`, `PATCH /{id}`, `DELETE /{id}`, `POST /{id}/review`, `GET /{id}/reviews`).
+- [ ] Реализовать `src/spaced_repetitions/main.py` — фабрика приложения + `lifespan` (инициализация пула соединений и директории `CARDS_DIR`).
+- [ ] Написать юнит-тесты API-слоя (`tests/unit/api/`) через `httpx.AsyncClient`.
+- [ ] Написать интеграционные тесты (`tests/integration/`) для PostgreSQL-репозиториев и миграций.
+- [ ] Поднять PostgreSQL в Docker, применить миграции `yoyo`, прогнать весь набор тестов и smoke-тест API.
+
+---
+
+## Этап 5. Frontend (будущий этап)
+
+- [ ] Выбрать стек фронтенда и обновить [SPEC.md](./SPEC.md).
+- [ ] Реализовать интерфейс управления колодами, редактор Markdown-карточек и экран повторения FSRS.
+
+---
+
+## Критерии приёмки и проверки
+
+На каждом этапе и перед завершением должны проходить:
+
+```bash
+uv run pytest tests/unit
+uv run pytest tests/integration
+uv run ruff check .
+uv run mypy src tests
+uv run flake8 src
+```
