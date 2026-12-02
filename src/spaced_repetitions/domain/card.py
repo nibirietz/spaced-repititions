@@ -66,3 +66,8 @@ class CardFilter:
     deck_id: UUID | None = None
     deck_name: str | None = None
     tag: str | None = None
+
+
+def build_card_relative_path(deck_id: UUID, card_id: UUID) -> str:
+    """Build deterministic relative path for a card Markdown file."""
+    return f"{deck_id}/{card_id}.md"

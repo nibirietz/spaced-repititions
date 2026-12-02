@@ -1,8 +1,10 @@
 """Canonical Markdown serialization and parsing for flashcards."""
 
 from typing import Final
-from uuid import UUID
 
+from spaced_repetitions.domain.card import (
+    build_card_relative_path as build_card_relative_path,
+)
 from spaced_repetitions.domain.exceptions import StorageError
 from spaced_repetitions.domain.models import CardContent
 
@@ -10,11 +12,6 @@ FRONT_MARKER: Final[str] = "<!-- card:front -->"
 BACK_MARKER: Final[str] = "<!-- card:back -->"
 FRONT_PREFIX: Final[str] = f"{FRONT_MARKER}\n"
 BACK_SEPARATOR: Final[str] = f"\n\n{BACK_MARKER}\n"
-
-
-def build_card_relative_path(deck_id: UUID, card_id: UUID) -> str:
-    """Build deterministic relative path for a card Markdown file."""
-    return f"{deck_id}/{card_id}.md"
 
 
 def format_card_markdown(card_content: CardContent) -> str:

@@ -59,19 +59,19 @@
 
 ## Этап 3. Слой `service/`
 
-- [ ] Реализовать `src/spaced_repetitions/service/decks.py` (`DeckService`):
+- [x] Реализовать `src/spaced_repetitions/service/decks.py` (`DeckService`):
   - создание, получение, список со статистикой, обновление, удаление колоды (с очисткой `.md`-файлов карточек).
-- [ ] Реализовать `src/spaced_repetitions/service/cards.py` (`CardService`):
+- [x] Реализовать `src/spaced_repetitions/service/cards.py` (`CardService`):
   - CRUD карточек и фильтрация (`name`, `deck_id`, `deck_name`, `tag`);
   - гарантия консистентности PostgreSQL и `.md`-файлов:
     - создание: запись `.md` → вставка в БД (при ошибке БД — удаление файла);
     - обновление: резервная копия `.md` → обновление `.md` → обновление в БД (при ошибке БД — откат файла);
     - удаление: удаление в БД → удаление `.md`-файла.
-- [ ] Реализовать `src/spaced_repetitions/service/review.py` (`ReviewService`):
+- [x] Реализовать `src/spaced_repetitions/service/review.py` (`ReviewService`):
   - `get_next_card(deck_id, now)` — выбор ближайшей просроченной/готовой карточки (`due_at <= now`, `ORDER BY due_at ASC`) и загрузка контента из `.md`;
   - `review_card(card_id, rating, review_duration_ms, now)` — пересчёт через `Scheduler`, сохранение обновлённого расписания и `ReviewLog` в одной транзакции;
   - `get_review_history(card_id)` — история повторений карточки.
-- [ ] Написать юнит-тесты для всех сервисов (`tests/unit/service/`) на in-memory фейках:
+- [x] Написать юнит-тесты для всех сервисов (`tests/unit/service/`) на in-memory фейках:
   - позитивные сценарии;
   - граничные случаи и ошибки (дубликат колоды, несуществующая карточка/колода, откат `.md` при ошибке БД, отсутствие due-карточек).
 
