@@ -91,6 +91,8 @@ export const api = {
       },
     }),
   getReviewHistory: (cardId) => request(`/api/cards/${cardId}/reviews`),
+  getForgettingCurve: (cardId, points = 40) =>
+    request(`/api/cards/${cardId}/forgetting-curve?points=${points}`),
 
   // Statistics
   getStats: ({ deckId = null, days = 30, forecastDays = 14 } = {}) => {

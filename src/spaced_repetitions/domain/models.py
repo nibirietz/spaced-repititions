@@ -11,6 +11,8 @@ from spaced_repetitions.domain.card import (
 )
 from spaced_repetitions.domain.deck import Deck as Deck, DeckStats as DeckStats
 from spaced_repetitions.domain.review import (
+    ForgettingCurve as ForgettingCurve,
+    ForgettingCurvePoint as ForgettingCurvePoint,
     Rating as Rating,
     ReviewLog as ReviewLog,
     ReviewOutcome as ReviewOutcome,

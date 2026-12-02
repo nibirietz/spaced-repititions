@@ -133,6 +133,10 @@ class UnitOfWorkFactory(Protocol):
 class Scheduler(Protocol):
     """Spaced repetition scheduling algorithm contract."""
 
+    @property
+    def desired_retention(self) -> float:
+        """Return target retention probability in ``(0, 1)``."""
+
     def create_initial_schedule(self, now: datetime) -> CardSchedule:
         """Build the initial scheduling state for a brand-new card."""
 
@@ -143,3 +147,10 @@ class Scheduler(Protocol):
         now: datetime,
     ) -> ReviewOutcome:
         """Compute the updated schedule and scheduled interval for a review."""
+
+    def get_retrievability(
+        self,
+        schedule: CardSchedule,
+        at: datetime,
+    ) -> float | None:
+        """Return predicted recall probability at ``at``, or None if unreviewed."""

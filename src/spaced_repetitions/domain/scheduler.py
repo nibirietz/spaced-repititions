@@ -121,11 +121,17 @@ class FsrsScheduler:
     ) -> None:
         """Configure the underlying ``py-fsrs`` scheduler."""
         _validate_scheduler_settings(desired_retention, maximum_interval)
+        self._desired_retention = desired_retention
         self._scheduler = fsrs.Scheduler(
             desired_retention=desired_retention,
             maximum_interval=maximum_interval,
             enable_fuzzing=enable_fuzzing,
         )
+
+    @property
+    def desired_retention(self) -> float:
+        """Return configured target retention probability."""
+        return self._desired_retention
 
     def create_initial_schedule(self, now: datetime) -> CardSchedule:
         """Create the initial FSRS schedule for a newly created card."""
@@ -159,4 +165,21 @@ class FsrsScheduler:
         return ReviewOutcome(
             schedule=next_schedule,
             scheduled_days=scheduled_days,
+        )
+
+    def get_retrievability(
+        self,
+        schedule: CardSchedule,
+        at: datetime,
+    ) -> float | None:
+        """Compute predicted recall probability at ``at``, or None if new."""
+        utc_at = _ensure_utc(at, "at")
+        if schedule.stability is None or schedule.last_review_at is None:
+            return None
+        fsrs_card = _to_fsrs_card(schedule)
+        return float(
+            self._scheduler.get_card_retrievability(
+                fsrs_card,
+                current_datetime=utc_at,
+            ),
         )

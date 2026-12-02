@@ -221,3 +221,187 @@ export function renderDonutChart(container, maturity) {
     </div>
   `;
 }
+
+function formatDayOffset(days) {
+  if (days < 1) {
+    return `${Math.round(days * 24)} ч`;
+  }
+  return `${days.toFixed(days >= 10 ? 0 : 1)} дн`;
+}
+
+export function renderForgettingCurve(container, curve) {
+  const rText =
+    curve.current_retrievability === null
+      ? "—"
+      : `${(curve.current_retrievability * 100).toFixed(1)}%`;
+  const sText = curve.stability === null ? "—" : `${curve.stability.toFixed(1)} дн`;
+  const dText = curve.difficulty === null ? "—" : `${curve.difficulty.toFixed(1)} / 10`;
+
+  const metricsHtml = `
+    <div class="dsr-grid">
+      <div class="dsr-pill">
+        <span class="dsr-pill__label">Вероятность сейчас (R)</span>
+        <span class="dsr-pill__value dsr-pill__value--accent">${escapeHtml(rText)}</span>
+      </div>
+      <div class="dsr-pill">
+        <span class="dsr-pill__label">Стабильность (S)</span>
+        <span class="dsr-pill__value">${escapeHtml(sText)}</span>
+      </div>
+      <div class="dsr-pill">
+        <span class="dsr-pill__label">Сложность (D)</span>
+        <span class="dsr-pill__value">${escapeHtml(dText)}</span>
+      </div>
+    </div>
+  `;
+
+  if (!curve.points || curve.points.length < 2 || curve.horizon_days <= 0) {
+    container.innerHTML = `
+      ${metricsHtml}
+      <p class="chart-empty">
+        Кривая забывания появится после первого повторения карточки.
+      </p>
+    `;
+    return;
+  }
+
+  const width = 600;
+  const height = 220;
+  const padLeft = 44;
+  const padRight = 18;
+  const padTop = 20;
+  const padBottom = 32;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const minPointR = Math.min(...curve.points.map((pt) => pt.retrievability));
+  const yMin = Math.min(0.5, Math.max(0, Math.floor((minPointR - 0.08) * 10) / 10));
+  const ySpan = 1 - yMin;
+
+  const xOf = (dayOffset) =>
+    padLeft + Math.min(1, Math.max(0, dayOffset / curve.horizon_days)) * plotW;
+  const yOf = (recall) =>
+    padTop + ((1 - Math.min(1, Math.max(yMin, recall))) / ySpan) * plotH;
+
+  const coords = curve.points.map((pt) => ({
+    x: xOf(pt.day_offset),
+    y: yOf(pt.retrievability),
+    dayOffset: pt.day_offset,
+    recall: pt.retrievability,
+  }));
+
+  const linePoints = coords
+    .map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
+    .join(" ");
+  const baselineY = (padTop + plotH).toFixed(1);
+  const areaPoints = `${coords[0].x.toFixed(1)},${baselineY} ${linePoints} ${coords[coords.length - 1].x.toFixed(1)},${baselineY}`;
+
+  const yTicks = [yMin, (yMin + 1) / 2, 1];
+  const gridHtml = yTicks
+    .map((tick) => {
+      const y = yOf(tick).toFixed(1);
+      return `
+        <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" class="chart-grid-line" />
+        <text x="${padLeft - 8}" y="${(Number(y) + 4).toFixed(1)}" class="chart-axis-text" text-anchor="end">
+          ${Math.round(tick * 100)}%
+        </text>
+      `;
+    })
+    .join("");
+
+  const xTicks = [0, 0.25, 0.5, 0.75, 1];
+  const xLabelsHtml = xTicks
+    .map((ratio) => {
+      const dayVal = ratio * curve.horizon_days;
+      const x = xOf(dayVal).toFixed(1);
+      return `<text x="${x}" y="${height - 10}" class="chart-axis-text" text-anchor="middle">${escapeHtml(formatDayOffset(dayVal))}</text>`;
+    })
+    .join("");
+
+  const targetY = yOf(curve.desired_retention).toFixed(1);
+  const targetPct = Math.round(curve.desired_retention * 100);
+  const targetLineHtml = `
+    <line
+      x1="${padLeft}" y1="${targetY}"
+      x2="${width - padRight}" y2="${targetY}"
+      class="curve-target-line"
+    />
+    <text x="${width - padRight - 2}" y="${(Number(targetY) - 5).toFixed(1)}" class="curve-target-label" text-anchor="end">
+      Цель ${targetPct}%
+    </text>
+  `;
+
+  let dueMarkerHtml = "";
+  if (curve.due_offset_days !== null) {
+    const dueX = xOf(curve.due_offset_days).toFixed(1);
+    const dueY = yOf(curve.desired_retention).toFixed(1);
+    dueMarkerHtml = `
+      <line x1="${dueX}" y1="${padTop}" x2="${dueX}" y2="${baselineY}" class="curve-due-line" />
+      <circle cx="${dueX}" cy="${dueY}" r="4.5" class="curve-due-dot">
+        <title>Повтор: +${escapeHtml(formatDayOffset(curve.due_offset_days))}</title>
+      </circle>
+    `;
+  }
+
+  let nowMarkerHtml = "";
+  if (curve.elapsed_days !== null && curve.current_retrievability !== null) {
+    const nowX = xOf(curve.elapsed_days).toFixed(1);
+    const nowY = yOf(curve.current_retrievability).toFixed(1);
+    nowMarkerHtml = `
+      <line x1="${nowX}" y1="${padTop}" x2="${nowX}" y2="${baselineY}" class="curve-now-line" />
+      <circle cx="${nowX}" cy="${nowY}" r="5.5" class="curve-now-dot">
+        <title>Сейчас: ${(curve.current_retrievability * 100).toFixed(1)}%</title>
+      </circle>
+    `;
+  }
+
+  const slotW = plotW / coords.length;
+  const hitZones = coords
+    .map(
+      (pt) => `
+        <rect
+          class="curve-hit"
+          x="${(pt.x - slotW / 2).toFixed(1)}"
+          y="${padTop}"
+          width="${slotW.toFixed(1)}"
+          height="${plotH}"
+          fill="transparent"
+          data-day="${pt.dayOffset}"
+          data-recall="${(pt.recall * 100).toFixed(1)}"
+        />
+      `,
+    )
+    .join("");
+
+  container.innerHTML = `
+    ${metricsHtml}
+    <div class="curve-legend-row">
+      <div class="curve-legend">
+        <span><i class="curve-swatch curve-swatch--now"></i>Сейчас</span>
+        <span><i class="curve-swatch curve-swatch--due"></i>Следующий повтор</span>
+        <span><i class="curve-swatch curve-swatch--target"></i>Цель (${targetPct}%)</span>
+      </div>
+      <span class="chart-hover-readout" id="curve-readout">Наведите на график</span>
+    </div>
+    <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Кривая забывания FSRS">
+      ${gridHtml}
+      ${xLabelsHtml}
+      <polygon points="${areaPoints}" class="curve-area" />
+      <polyline points="${linePoints}" class="curve-line" />
+      ${targetLineHtml}
+      ${dueMarkerHtml}
+      ${nowMarkerHtml}
+      ${hitZones}
+    </svg>
+  `;
+
+  const readout = container.querySelector("#curve-readout");
+  container.querySelectorAll(".curve-hit").forEach((zone) => {
+    zone.addEventListener("mouseenter", () => {
+      if (readout) {
+        const dayOffset = Number(zone.dataset.day || 0);
+        const recallPct = zone.dataset.recall || "0";
+        readout.textContent = `+${formatDayOffset(dayOffset)} · R = ${recallPct}%`;
+      }
+    });
+  });
+}

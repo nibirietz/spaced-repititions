@@ -8,7 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from spaced_repetitions.api.card_schemas import CardSummaryResponse
 from spaced_repetitions.domain.card import CardState
-from spaced_repetitions.domain.review import Rating, ReviewLog
+from spaced_repetitions.domain.review import (
+    ForgettingCurve,
+    ForgettingCurvePoint,
+    Rating,
+    ReviewLog,
+)
 from spaced_repetitions.service.review import ReviewSubmission
 
 MIN_DURATION_MS: Final[int] = 0
@@ -64,4 +69,55 @@ class ReviewResultResponse(BaseModel):
         return cls(
             card=CardSummaryResponse.from_record(submission.card),
             review_log=ReviewLogResponse.from_domain(submission.review_log),
+        )
+
+
+class ForgettingCurvePointResponse(BaseModel):
+    """Single point on the FSRS forgetting curve."""
+
+    day_offset: float
+    timestamp: datetime
+    retrievability: float
+
+    @classmethod
+    def from_domain(cls, point: ForgettingCurvePoint) -> Self:
+        """Build a DTO from a domain ``ForgettingCurvePoint``."""
+        return cls(
+            day_offset=point.day_offset,
+            timestamp=point.timestamp,
+            retrievability=point.retrievability,
+        )
+
+
+class ForgettingCurveResponse(BaseModel):
+    """Current FSRS forgetting curve and DSR metrics for one card."""
+
+    card_id: UUID
+    stability: float | None
+    difficulty: float | None
+    desired_retention: float
+    current_retrievability: float | None
+    elapsed_days: float | None
+    due_offset_days: float | None
+    due_in_days: float | None
+    horizon_days: float
+    points: list[ForgettingCurvePointResponse]
+
+    @classmethod
+    def from_domain(cls, curve: ForgettingCurve) -> Self:
+        """Build a DTO from a domain ``ForgettingCurve``."""
+        return cls(
+            card_id=curve.card_id,
+            stability=curve.stability,
+            difficulty=curve.difficulty,
+            desired_retention=curve.desired_retention,
+            current_retrievability=curve.current_retrievability,
+            elapsed_days=curve.elapsed_days,
+            due_offset_days=curve.due_offset_days,
+            due_in_days=curve.due_in_days,
+            horizon_days=curve.horizon_days,
+            points=[
+                ForgettingCurvePointResponse.from_domain(point)
+                for point in curve.points
+            ],
         )

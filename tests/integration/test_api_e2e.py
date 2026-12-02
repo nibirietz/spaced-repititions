@@ -99,6 +99,13 @@ async def test_full_api_lifecycle_with_postgres_and_markdown_files(
         assert stats_body["ratings"]["easy"] == 1
         assert stats_body["maturity"]["young"] == 1
 
+        curve_resp = await client.get(
+            f"/api/cards/{card_id}/forgetting-curve",
+        )
+        assert curve_resp.status == HTTPStatus.OK
+        assert len(curve_resp.json["points"]) == 40
+        assert curve_resp.json["current_retrievability"] is not None
+
         patch_resp = await client.patch(
             f"/api/cards/{card_id}",
             json={"back": "MVCC keeps row versions for snapshot isolation."},

@@ -373,3 +373,60 @@ async def test_stats_endpoint_returns_overview_and_validates_params() -> None:
             params={"deck_id": str(uuid4())},
         )
         assert missing_deck.status == HTTPStatus.NOT_FOUND
+
+
+async def test_forgetting_curve_endpoint() -> None:
+    """GET /api/cards/{id}/forgetting-curve returns curve points and validates."""
+    app, _, _ = _build_test_app()
+
+    async with AsyncClient(
+        handler=AsgiHandler(app),
+        base_url="http://testserver",
+    ) as client:
+        deck = (await client.post("/api/decks", json={"name": "Vocab"})).json
+        card = (
+            await client.post(
+                "/api/cards",
+                json={
+                    "deck_id": deck["id"],
+                    "name": "Ephemeral",
+                    "front": "ephemeral",
+                    "back": "lasting for a very short time",
+                },
+            )
+        ).json
+
+        before_resp = await client.get(
+            f"/api/cards/{card['id']}/forgetting-curve",
+        )
+        assert before_resp.status == HTTPStatus.OK
+        assert before_resp.json["points"] == []
+        assert before_resp.json["current_retrievability"] is None
+
+        await client.post(
+            f"/api/cards/{card['id']}/review",
+            json={"rating": 4},
+        )
+
+        after_resp = await client.get(
+            f"/api/cards/{card['id']}/forgetting-curve",
+            params={"points": "25"},
+        )
+        assert after_resp.status == HTTPStatus.OK
+        body = after_resp.json
+        assert len(body["points"]) == 25
+        assert body["stability"] is not None
+        assert body["difficulty"] is not None
+        assert body["current_retrievability"] is not None
+        assert body["desired_retention"] == 0.9
+
+        bad_points = await client.get(
+            f"/api/cards/{card['id']}/forgetting-curve",
+            params={"points": "1"},
+        )
+        assert bad_points.status == HTTPStatus.UNPROCESSABLE_CONTENT
+
+        missing_card = await client.get(
+            f"/api/cards/{uuid4()}/forgetting-curve",
+        )
+        assert missing_card.status == HTTPStatus.NOT_FOUND

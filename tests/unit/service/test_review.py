@@ -226,3 +226,58 @@ async def test_get_review_history_missing_card_raises_not_found() -> None:
 
     with pytest.raises(NotFoundError):
         await review_service.get_review_history(uuid4())
+
+
+async def test_get_forgetting_curve_new_reviewed_and_errors() -> None:
+    """Forgetting curve handles new cards, reviewed cards, and error cases."""
+    deck_service, card_service, review_service, _, _ = _make_services()
+    deck = await deck_service.create_deck("Python", now=BASE_TIME)
+    created = await card_service.create_card(
+        CreateCardCommand(
+            deck_id=deck.id,
+            name="Curve Card",
+            front="Q",
+            back="A",
+        ),
+        now=BASE_TIME,
+    )
+
+    new_curve = await review_service.get_forgetting_curve(
+        created.record.id,
+        now=BASE_TIME,
+    )
+    assert new_curve.points == ()
+    assert new_curve.current_retrievability is None
+    assert new_curve.desired_retention == 0.9
+
+    await review_service.review_card(
+        created.record.id,
+        Rating.EASY,
+        now=BASE_TIME,
+    )
+    later = BASE_TIME + timedelta(days=3)
+    curve = await review_service.get_forgetting_curve(
+        created.record.id,
+        points_count=20,
+        now=later,
+    )
+
+    assert len(curve.points) == 20
+    assert curve.points[0].day_offset == 0.0
+    assert curve.points[0].retrievability == pytest.approx(1.0)
+    assert curve.points[-1].retrievability < curve.points[0].retrievability
+    assert curve.elapsed_days == pytest.approx(3.0)
+    assert curve.current_retrievability is not None
+    assert curve.due_offset_days is not None
+    assert curve.due_in_days is not None
+    assert curve.horizon_days > curve.due_offset_days
+
+    with pytest.raises(ValidationError):
+        await review_service.get_forgetting_curve(
+            created.record.id,
+            points_count=1,
+            now=later,
+        )
+
+    with pytest.raises(NotFoundError):
+        await review_service.get_forgetting_curve(uuid4(), now=later)

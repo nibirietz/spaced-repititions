@@ -1,6 +1,7 @@
 /** Cards list, filtering (name, deck, tag), and review history modal. */
 
 import { api } from "../api.js";
+import { renderForgettingCurve } from "../charts.js";
 import {
   confirmModal,
   escapeHtml,
@@ -13,18 +14,36 @@ import {
   showToast,
 } from "../ui.js";
 
-async function openHistoryModal(card) {
+export async function openCardInsightsModal(card) {
   const container = document.createElement("div");
-  container.innerHTML = '<p class="page-subtitle">Загрузка истории...</p>';
+  container.className = "insights-modal-body";
+  container.innerHTML = '<p class="page-subtitle">Загрузка кривой и истории...</p>';
   openModal({
-    title: `История: ${card.name}`,
+    title: `Кривая и история: ${card.name}`,
     bodyEl: container,
   });
 
   try {
-    const logs = await api.getReviewHistory(card.id);
+    const [curve, logs] = await Promise.all([
+      api.getForgettingCurve(card.id),
+      api.getReviewHistory(card.id),
+    ]);
+
+    container.innerHTML = `
+      <section class="insights-section">
+        <div id="modal-curve-root"></div>
+      </section>
+      <section class="insights-section">
+        <h3 class="insights-subtitle">История повторений (${logs.length})</h3>
+        <div id="modal-history-root"></div>
+      </section>
+    `;
+
+    renderForgettingCurve(container.querySelector("#modal-curve-root"), curve);
+
+    const historyRoot = container.querySelector("#modal-history-root");
     if (logs.length === 0) {
-      container.innerHTML =
+      historyRoot.innerHTML =
         '<p class="page-subtitle">Эта карточка ещё ни разу не повторялась.</p>';
       return;
     }
@@ -43,7 +62,7 @@ async function openHistoryModal(card) {
       )
       .join("");
 
-    container.innerHTML = `
+    historyRoot.innerHTML = `
       <table class="history-table">
         <thead>
           <tr>
@@ -198,14 +217,14 @@ export async function renderCardsView(root, { deckId = null } = {}) {
         </div>
         <div class="card-row__actions">
           <a href="#/cards/${card.id}/edit" class="btn btn--sm">Редактировать</a>
-          <button type="button" class="btn btn--ghost btn--sm" data-action="history">История</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-action="history">Кривая / История</button>
           <button type="button" class="btn btn--ghost btn--sm" data-action="delete">Удалить</button>
         </div>
       `;
 
       row
         .querySelector('[data-action="history"]')
-        .addEventListener("click", () => openHistoryModal(card));
+        .addEventListener("click", () => openCardInsightsModal(card));
 
       row
         .querySelector('[data-action="delete"]')

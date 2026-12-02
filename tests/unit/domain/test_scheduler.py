@@ -313,3 +313,30 @@ def test_negative_counters_raise_validation_error(
 
     with pytest.raises(ValidationError):
         scheduler.review(invalid_schedule, Rating.GOOD, BASE_TIME)
+
+
+def test_get_retrievability_for_new_and_reviewed_cards() -> None:
+    """Retrievability is None for new cards and decays monotonically after review."""
+    scheduler = _make_deterministic_scheduler(desired_retention=0.9)
+    assert scheduler.desired_retention == 0.9
+
+    initial = scheduler.create_initial_schedule(BASE_TIME)
+    assert scheduler.get_retrievability(initial, BASE_TIME) is None
+
+    reviewed = scheduler.review(initial, Rating.EASY, BASE_TIME).schedule
+    at_review = scheduler.get_retrievability(reviewed, BASE_TIME)
+    at_due = scheduler.get_retrievability(reviewed, reviewed.due_at)
+    at_late = scheduler.get_retrievability(
+        reviewed,
+        reviewed.due_at + timedelta(days=30),
+    )
+
+    assert at_review is not None
+    assert at_review == pytest.approx(1.0)
+    assert at_due is not None
+    assert at_late is not None
+    assert 0.85 <= at_due <= 0.95
+    assert at_late < at_due < at_review
+
+    with pytest.raises(ValidationError):
+        scheduler.get_retrievability(reviewed, datetime(2026, 6, 2, 12, 0))

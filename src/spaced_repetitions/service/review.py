@@ -1,7 +1,7 @@
 """Application service for spaced repetition reviews and history."""
 
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Final
 from uuid import UUID, uuid4
 
@@ -13,10 +13,25 @@ from spaced_repetitions.domain.ports import (
     UnitOfWork,
     UnitOfWorkFactory,
 )
-from spaced_repetitions.domain.review import Rating, ReviewLog, ReviewOutcome
+from spaced_repetitions.domain.review import (
+    ForgettingCurve,
+    ForgettingCurvePoint,
+    Rating,
+    ReviewLog,
+    ReviewOutcome,
+)
 from spaced_repetitions.service.common import resolve_utc_now
 
 MIN_DURATION_MS: Final[int] = 0
+DEFAULT_CURVE_POINTS: Final[int] = 40
+MIN_CURVE_POINTS: Final[int] = 2
+MAX_CURVE_POINTS: Final[int] = 200
+SECONDS_PER_DAY: Final[int] = 86400
+MIN_HORIZON_DAYS: Final[int] = 2
+STABILITY_HORIZON_FACTOR: Final[int] = 3
+MARKER_PADDING_FACTOR: Final[float] = 1.25
+CURVE_PRECISION: Final[int] = 4
+DAY_PRECISION: Final[int] = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +80,99 @@ async def _persist_review(
     return ReviewSubmission(
         card=persisted_card,
         review_log=persisted_log,
+    )
+
+
+def _sample_curve_points(
+    record: CardRecord,
+    scheduler: Scheduler,
+    horizon_days: float,
+    points_count: int,
+) -> tuple[ForgettingCurvePoint, ...]:
+    anchor = record.schedule.last_review_at
+    if anchor is None:
+        return ()
+    step_days = horizon_days / (points_count - 1)
+    offsets = (
+        round(index * step_days, DAY_PRECISION)
+        for index in range(points_count)
+    )
+    return tuple(
+        ForgettingCurvePoint(
+            day_offset=offset,
+            timestamp=anchor + timedelta(days=offset),
+            retrievability=round(
+                scheduler.get_retrievability(
+                    record.schedule,
+                    anchor + timedelta(days=offset),
+                )
+                or float(MIN_DURATION_MS),
+                CURVE_PRECISION,
+            ),
+        )
+        for offset in offsets
+    )
+
+
+def _build_forgetting_curve(
+    record: CardRecord,
+    scheduler: Scheduler,
+    timestamp: datetime,
+    points_count: int,
+) -> ForgettingCurve:
+    sched = record.schedule
+    if sched.stability is None or sched.last_review_at is None:
+        return ForgettingCurve(
+            card_id=record.id,
+            stability=sched.stability,
+            difficulty=sched.difficulty,
+            desired_retention=scheduler.desired_retention,
+            current_retrievability=None,
+            elapsed_days=None,
+            due_offset_days=None,
+            due_in_days=None,
+            horizon_days=float(MIN_DURATION_MS),
+            points=(),
+        )
+
+    elapsed_days = max(
+        float(MIN_DURATION_MS),
+        (timestamp - sched.last_review_at).total_seconds() / SECONDS_PER_DAY,
+    )
+    due_offset = max(
+        float(MIN_DURATION_MS),
+        (sched.due_at - sched.last_review_at).total_seconds() / SECONDS_PER_DAY,
+    )
+    horizon_days = max(
+        float(MIN_HORIZON_DAYS),
+        sched.stability * STABILITY_HORIZON_FACTOR,
+        elapsed_days * MARKER_PADDING_FACTOR,
+        due_offset * MARKER_PADDING_FACTOR,
+    )
+    current_recall = scheduler.get_retrievability(sched, timestamp)
+    return ForgettingCurve(
+        card_id=record.id,
+        stability=sched.stability,
+        difficulty=sched.difficulty,
+        desired_retention=scheduler.desired_retention,
+        current_retrievability=(
+            None
+            if current_recall is None
+            else round(current_recall, CURVE_PRECISION)
+        ),
+        elapsed_days=round(elapsed_days, DAY_PRECISION),
+        due_offset_days=round(due_offset, DAY_PRECISION),
+        due_in_days=round(
+            (sched.due_at - timestamp).total_seconds() / SECONDS_PER_DAY,
+            DAY_PRECISION,
+        ),
+        horizon_days=round(horizon_days, DAY_PRECISION),
+        points=_sample_curve_points(
+            record,
+            scheduler,
+            horizon_days,
+            points_count,
+        ),
     )
 
 
@@ -145,3 +253,28 @@ class ReviewService:
             if existing is None:
                 raise NotFoundError(f"Card {card_id} not found")
             return await uow.reviews.list_by_card(card_id)
+
+    async def get_forgetting_curve(
+        self,
+        card_id: UUID,
+        *,
+        points_count: int = DEFAULT_CURVE_POINTS,
+        now: datetime | None = None,
+    ) -> ForgettingCurve:
+        """Compute the current FSRS forgetting curve for an existing card."""
+        if not (MIN_CURVE_POINTS <= points_count <= MAX_CURVE_POINTS):
+            raise ValidationError(
+                f"points_count must be between {MIN_CURVE_POINTS} "
+                f"and {MAX_CURVE_POINTS}",
+            )
+        timestamp = resolve_utc_now(now)
+        async with self._uow_factory.begin() as uow:
+            existing = await uow.cards.get_by_id(card_id)
+        if existing is None:
+            raise NotFoundError(f"Card {card_id} not found")
+        return _build_forgetting_curve(
+            existing,
+            self._scheduler,
+            timestamp,
+            points_count,
+        )

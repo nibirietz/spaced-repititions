@@ -14,6 +14,8 @@ from spaced_repetitions.api.deck_schemas import (
     DeckUpdateRequest as DeckUpdateRequest,
 )
 from spaced_repetitions.api.review_schemas import (
+    ForgettingCurvePointResponse as ForgettingCurvePointResponse,
+    ForgettingCurveResponse as ForgettingCurveResponse,
     ReviewCreateRequest as ReviewCreateRequest,
     ReviewLogResponse as ReviewLogResponse,
     ReviewResultResponse as ReviewResultResponse,

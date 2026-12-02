@@ -9,6 +9,7 @@ import {
   STATE_LABELS,
   showToast,
 } from "../ui.js";
+import { openCardInsightsModal } from "./cards.js";
 
 function isModalOpen() {
   const root = document.getElementById("modal-root");
@@ -156,7 +157,10 @@ export async function renderReviewView(root, { deckId }) {
           <span class="page-subtitle">
             <strong>${escapeHtml(deck.name)}</strong> · Повторено: ${reviewedCount} · <span id="review-timer">0.0 с</span>
           </span>
-          <a href="#/cards/${card.id}/edit" class="btn btn--ghost btn--sm">Редактировать</a>
+          <div class="page-actions">
+            <button id="review-curve-btn" type="button" class="btn btn--ghost btn--sm">Кривая</button>
+            <a href="#/cards/${card.id}/edit" class="btn btn--ghost btn--sm">Редактировать</a>
+          </div>
         </div>
 
         <article class="review-card">
@@ -215,6 +219,10 @@ export async function renderReviewView(root, { deckId }) {
 
     renderMarkdownInto(root.querySelector("#review-front-body"), card.front);
     renderMarkdownInto(root.querySelector("#review-back-body"), card.back);
+
+    root
+      .querySelector("#review-curve-btn")
+      .addEventListener("click", () => openCardInsightsModal(card));
 
     root.querySelector("#show-answer-btn").addEventListener("click", revealAnswer);
 

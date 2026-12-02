@@ -186,6 +186,7 @@ tests/
 - `GET /api/decks/{deck_id}/cards/next` — следующая карточка к повторению (`due_at <= now()`, сортировка по `due_at ASC`; `204 No Content`, если на текущий момент карточек нет)
 - `POST /api/cards/{card_id}/review` — зафиксировать оценку повторения (`rating`, опционально `review_duration_ms`), пересчитать расписание по FSRS и сохранить запись в `review_logs`
 - `GET /api/cards/{card_id}/reviews` — история повторений карточки
+- `GET /api/cards/{card_id}/forgetting-curve` — текущая кривая забывания FSRS-6 для конкретной карточки (от последнего повторения вперёд: точки $R(t)$, текущая вероятность вспомнить $R(\text{now})$, порог `desired_retention`, `stability`, `difficulty`, смещения для «Сейчас» и `due_at`)
 
 ### Статистика
 - `GET /api/stats` — аналитика и данные для графиков (опциональные параметры `deck_id`, `days`, `forecast_days`): серия дней (streak), активность по дням, прогноз повторений, распределение оценок и реальный retention, распределение карточек по состояниям/зрелости

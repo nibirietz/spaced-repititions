@@ -129,6 +129,17 @@
 
 ---
 
+## Этап 8. Кривая забывания для карточки (FSRS)
+
+- [x] Обсудить вариант визуализации и обновить [SPEC.md](./SPEC.md) и [PLAN.md](./PLAN.md).
+- [x] Добавить модели `ForgettingCurvePoint` и `ForgettingCurve` (`domain/review.py`) и метод `get_retrievability(schedule, at)` + свойство `desired_retention` в `Scheduler` / `FsrsScheduler` (`domain/ports.py`, `domain/scheduler.py`).
+- [x] Реализовать `ReviewService.get_forgetting_curve(card_id, now)` (`service/review.py`): расчёт точек $R(t)$ от `last_review_at` до горизонта (покрывающего `3×S`, «Сейчас» и `due_at`) с корректной обработкой новых карточек.
+- [x] Добавить эндпоинт `GET /api/cards/{card_id}/forgetting-curve` и Pydantic-схемы (`api/stats_router.py`, `api/review_schemas.py`, `api/schemas.py`).
+- [x] Реализовать оффлайн SVG-график кривой забывания (`static/js/charts.js`): кривая $R(t)$, линия порога `desired_retention`, маркеры «Сейчас» и `due_at`, мини-карточки `R / S / D`, наведение с подсказкой; встроить в модалку «История» (`static/js/views/cards.js`) и добавить быстрый просмотр на экране повторения (`static/js/views/review.js`).
+- [x] Написать юнит- и E2E-тесты (`domain`, `service`, `api`, `integration`) и прогнать все проверки (`pytest`, `ruff`, `mypy`, `flake8`, `biome`).
+
+---
+
 ## Идеи на будущее (бэклог)
 
 - [ ] **Расширение (плагин) для Firefox:** выделение любого слова/фразы на странице → получение перевода → мгновенное сохранение в новую карточку через локальный API (`POST /api/cards`), с возможностью выбрать целевую колоду (и, опционально, сохранить контекст/предложение).
