@@ -19,7 +19,13 @@
 - **pytest** + **pytest-asyncio** + **zapros** + **testcontainers**
 
 ### Frontend
-- TODO (реализуется отдельным этапом после готовности бэкенда)
+- **Vanilla HTML5 + CSS3 + модульный ES-JS** (без `npm`, сборщиков и фреймворков) — статика раздаётся напрямую из FastAPI (`/` и `/static/`), работает через существующий REST API (`/api/*`).
+- **Полностью оффлайн** (без внешних CDN; все библиотеки локально в `src/spaced_repetitions/static/vendor/`):
+  - **marked** — рендеринг Markdown;
+  - **DOMPurify** — санитайзинг HTML;
+  - **highlight.js** — подсветка синтаксиса кода;
+  - **KaTeX** — математические формулы LaTeX (`$...$` и `$$...$$`).
+- **UX**: светлая и тёмная тема с переключателем (по умолчанию как в ОС), горячие клавиши на экране повторения (`Space` — показать ответ, `1`–`4` — оценки FSRS), live-предпросмотр Markdown в редакторе карточек.
 
 ---
 
@@ -73,11 +79,16 @@ src/
     │   ├── decks.py           # DeckService
     │   ├── cards.py           # CardService (координация PG + .md)
     │   └── review.py          # ReviewService (выдача следующей карточки, FSRS, лог)
-    └── api/
-        ├── schemas.py         # Pydantic-схемы запросов и ответов
-        ├── dependencies.py    # FastAPI DI
-        ├── errors.py          # Маппинг доменных исключений в HTTP-коды
-        └── router.py          # HTTP-роуты
+    ├── api/
+    │   ├── schemas.py         # Pydantic-схемы запросов и ответов
+    │   ├── dependencies.py    # FastAPI DI
+    │   ├── errors.py          # Маппинг доменных исключений в HTTP-коды
+    │   └── router.py          # HTTP-роуты
+    └── static/                # Frontend (HTML/CSS/ES-JS + локальные vendor-библиотеки)
+        ├── index.html
+        ├── css/
+        ├── js/
+        └── vendor/            # marked, DOMPurify, highlight.js, KaTeX (оффлайн)
 tests/
 ├── unit/
 │   ├── domain/
