@@ -16,6 +16,7 @@
 - **ruff**
 - **mypy** (strict)
 - **wemake-python-styleguide** (`flake8`)
+- **Biome** (`biome.json`) — линтинг и форматирование JS/CSS/HTML фронтенда (исключая `vendor/`)
 - **pytest** + **pytest-asyncio** + **zapros** + **testcontainers**
 
 ### Frontend

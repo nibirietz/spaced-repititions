@@ -95,16 +95,16 @@
 ## Этап 5. Frontend (Vanilla HTML/CSS/ES-JS, оффлайн)
 
 - [x] Выбрать стек фронтенда и обновить [SPEC.md](./SPEC.md).
-- [ ] Подключить локальные оффлайн-библиотеки в `src/spaced_repetitions/static/vendor/` (`marked`, `DOMPurify`, `highlight.js`, `KaTeX` + шрифты).
-- [ ] Подключить раздачу статики (`/static/`) и `index.html` (`GET /`) в `src/spaced_repetitions/main.py` (+ юнит-тест).
-- [ ] Реализовать дизайн-систему (светлая/тёмная тема с переключателем и системным дефолтом, адаптивная вёрстка, стили Markdown/кода/формул).
-- [ ] Реализовать клиент REST API (`static/js/api.js`) и безопасный Markdown+код+LaTeX рендерер (`static/js/markdown.js`).
-- [ ] Реализовать экраны:
+- [x] Подключить локальные оффлайн-библиотеки в `src/spaced_repetitions/static/vendor/` (`marked`, `DOMPurify`, `highlight.js`, `KaTeX` + шрифты).
+- [x] Подключить раздачу статики (`/static/`) и `index.html` (`GET /`) в `src/spaced_repetitions/main.py` (+ юнит-тест).
+- [x] Реализовать дизайн-систему (светлая/тёмная тема с переключателем и системным дефолтом, адаптивная вёрстка, стили Markdown/кода/формул).
+- [x] Реализовать клиент REST API (`static/js/api.js`) и безопасный Markdown+код+LaTeX рендерер (`static/js/markdown.js`).
+- [x] Реализовать экраны:
   - управление колодами (список со статистикой `total_cards` / `due_cards`, создание, редактирование, удаление);
   - список и поиск карточек (фильтры по имени, колоде, тегу) + просмотр истории повторений;
   - редактор карточки (`name`, `deck`, `tags`, `front`/`back` с живым предпросмотром Markdown, кода и LaTeX);
   - экран повторения FSRS (показ вопроса → «Показать ответ» по `Space` → оценки `1`–`4` Again/Hard/Good/Easy, автозамер длительности ответа, экран завершения сессии при `204`).
-- [ ] Проверить фронтенд вживую против локального FastAPI + PostgreSQL 18 (включая рендер кода и LaTeX и оффлайн-режим) и прогнать все проверки.
+- [x] Проверить фронтенд вживую против локального FastAPI + PostgreSQL 18 (включая рендер кода и LaTeX и оффлайн-режим) и прогнать все проверки.
 
 ---
 
@@ -124,4 +124,5 @@ uv run pytest tests/integration
 uv run ruff check .
 uv run mypy src tests
 uv run flake8 src
+npx --yes @biomejs/biome check src/spaced_repetitions/static
 ```

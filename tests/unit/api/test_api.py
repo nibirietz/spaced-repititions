@@ -285,3 +285,39 @@ async def test_card_review_and_storage_error_mapping() -> None:
         )
         assert storage_fail.status == HTTPStatus.INTERNAL_SERVER_ERROR
         assert storage_fail.json["detail"] == "disk full"
+
+
+async def test_frontend_index_and_offline_static_assets_are_served() -> None:
+    """FastAPI serves index.html and all local offline frontend assets."""
+    app, _, _ = _build_test_app()
+
+    async with AsyncClient(
+        handler=AsgiHandler(app),
+        base_url="http://testserver",
+    ) as client:
+        index_resp = await client.get("/")
+        assert index_resp.status == HTTPStatus.OK
+        assert "Spaced Repetitions" in index_resp.text
+        assert "https://" not in index_resp.text
+
+        asset_paths = (
+            "/static/css/styles.css",
+            "/static/js/app.js",
+            "/static/js/api.js",
+            "/static/js/markdown.js",
+            "/static/js/ui.js",
+            "/static/js/views/decks.js",
+            "/static/js/views/cards.js",
+            "/static/js/views/editor.js",
+            "/static/js/views/review.js",
+            "/static/vendor/marked.umd.js",
+            "/static/vendor/purify.min.js",
+            "/static/vendor/hljs/highlight.min.js",
+            "/static/vendor/hljs/github.min.css",
+            "/static/vendor/hljs/github-dark.min.css",
+            "/static/vendor/katex/katex.min.js",
+            "/static/vendor/katex/katex.min.css",
+        )
+        for asset_path in asset_paths:
+            resp = await client.get(asset_path)
+            assert resp.status == HTTPStatus.OK, f"Missing asset: {asset_path}"
