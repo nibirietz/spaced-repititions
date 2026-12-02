@@ -79,16 +79,16 @@
 
 ## Этап 4. Слой `api/` и сквозная проверка
 
-- [ ] Реализовать `src/spaced_repetitions/api/schemas.py` — Pydantic v2 DTO для всех запросов и ответов.
-- [ ] Реализовать `src/spaced_repetitions/api/errors.py` — обработчики доменных исключений (`404`, `409`, `422`, `500`).
-- [ ] Реализовать `src/spaced_repetitions/api/dependencies.py` — FastAPI DI (пул БД, хранилище, планировщик, сервисы).
-- [ ] Реализовать `src/spaced_repetitions/api/router.py` — все эндпоинты из [SPEC.md](./SPEC.md):
+- [x] Реализовать `src/spaced_repetitions/api/schemas.py` — Pydantic v2 DTO для всех запросов и ответов.
+- [x] Реализовать `src/spaced_repetitions/api/errors.py` — обработчики доменных исключений (`404`, `409`, `422`, `500`).
+- [x] Реализовать `src/spaced_repetitions/api/dependencies.py` — FastAPI DI (пул БД, хранилище, планировщик, сервисы).
+- [x] Реализовать `src/spaced_repetitions/api/router.py` — все эндпоинты из [SPEC.md](./SPEC.md):
   - `/api/decks` (`POST`, `GET`, `GET /{id}`, `PATCH /{id}`, `DELETE /{id}`, `GET /{id}/cards`, `GET /{id}/cards/next`);
   - `/api/cards` (`POST`, `GET`, `GET /{id}`, `PATCH /{id}`, `DELETE /{id}`, `POST /{id}/review`, `GET /{id}/reviews`).
-- [ ] Реализовать `src/spaced_repetitions/main.py` — фабрика приложения + `lifespan` (инициализация пула соединений и директории `CARDS_DIR`).
-- [ ] Написать юнит-тесты API-слоя (`tests/unit/api/`) через `zapros` (`AsyncClient` + `AsgiHandler`).
-- [ ] Написать интеграционные тесты (`tests/integration/`) для PostgreSQL-репозиториев и миграций через `testcontainers` (`postgres:18-alpine`).
-- [ ] Поднять PostgreSQL 18 в Docker, применить миграции `yoyo`, прогнать весь набор тестов и smoke-тест API.
+- [x] Реализовать `src/spaced_repetitions/main.py` — фабрика приложения + `lifespan` (инициализация пула соединений и директории `CARDS_DIR`).
+- [x] Написать юнит-тесты API-слоя (`tests/unit/api/`) через `zapros` (`AsyncClient` + `AsgiHandler`).
+- [x] Написать интеграционные тесты (`tests/integration/`) для PostgreSQL-репозиториев и миграций через `testcontainers` (`postgres:18-alpine`).
+- [x] Поднять PostgreSQL 18 в Docker, применить миграции `yoyo`, прогнать весь набор тестов и smoke-тест API.
 
 ---
 
