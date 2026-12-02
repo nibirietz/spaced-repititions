@@ -87,6 +87,18 @@ async def test_full_api_lifecycle_with_postgres_and_markdown_files(
         assert history_resp.status == HTTPStatus.OK
         assert len(history_resp.json) == 1
 
+        stats_resp = await client.get(
+            "/api/stats",
+            params={"deck_id": deck_id, "days": "14", "forecast_days": "14"},
+        )
+        assert stats_resp.status == HTTPStatus.OK
+        stats_body = stats_resp.json
+        assert stats_body["total_cards"] == 1
+        assert stats_body["reviews_today"] == 1
+        assert stats_body["current_streak_days"] == 1
+        assert stats_body["ratings"]["easy"] == 1
+        assert stats_body["maturity"]["young"] == 1
+
         patch_resp = await client.patch(
             f"/api/cards/{card_id}",
             json={"back": "MVCC keeps row versions for snapshot isolation."},

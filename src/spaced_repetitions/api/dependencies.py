@@ -11,9 +11,12 @@ from spaced_repetitions.domain.scheduler import FsrsScheduler
 from spaced_repetitions.repository.db import Database
 from spaced_repetitions.repository.markdown_store import MarkdownCardStore
 from spaced_repetitions.repository.uow import PostgresUnitOfWorkFactory
-from spaced_repetitions.service.cards import CardService
-from spaced_repetitions.service.decks import DeckService
-from spaced_repetitions.service.review import ReviewService
+from spaced_repetitions.service import (
+    CardService,
+    DeckService,
+    ReviewService,
+    StatsService,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +28,7 @@ class AppContainer:
     deck_service: DeckService
     card_service: CardService
     review_service: ReviewService
+    stats_service: StatsService
 
 
 def build_container(settings: Settings) -> AppContainer:
@@ -43,6 +47,7 @@ def build_container(settings: Settings) -> AppContainer:
         deck_service=DeckService(uow_factory, storage),
         card_service=CardService(uow_factory, storage, scheduler),
         review_service=ReviewService(uow_factory, storage, scheduler),
+        stats_service=StatsService(uow_factory),
     )
 
 
@@ -65,6 +70,12 @@ def get_review_service(request: Request) -> ReviewService:
     return _get_container(request).review_service
 
 
+def get_stats_service(request: Request) -> StatsService:
+    """Resolve ``StatsService`` from application state."""
+    return _get_container(request).stats_service
+
+
 DeckServiceDep = Annotated[DeckService, Depends(get_deck_service)]
 CardServiceDep = Annotated[CardService, Depends(get_card_service)]
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
+StatsServiceDep = Annotated[StatsService, Depends(get_stats_service)]

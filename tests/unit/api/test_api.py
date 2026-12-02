@@ -13,6 +13,7 @@ from spaced_repetitions.main import create_app
 from spaced_repetitions.service.cards import CardService
 from spaced_repetitions.service.decks import DeckService
 from spaced_repetitions.service.review import ReviewService
+from spaced_repetitions.service.stats import StatsService
 from tests.unit.service.fakes import FakeUnitOfWorkFactory, InMemoryCardStorage
 
 
@@ -30,6 +31,7 @@ def _build_test_app() -> tuple[
         deck_service=DeckService(uow_factory, storage),
         card_service=CardService(uow_factory, storage, scheduler),
         review_service=ReviewService(uow_factory, storage, scheduler),
+        stats_service=StatsService(uow_factory),
     )
     app = create_app(container=container)
     return app, uow_factory, storage
@@ -304,12 +306,14 @@ async def test_frontend_index_and_offline_static_assets_are_served() -> None:
             "/static/css/styles.css",
             "/static/js/app.js",
             "/static/js/api.js",
+            "/static/js/charts.js",
             "/static/js/markdown.js",
             "/static/js/ui.js",
             "/static/js/views/decks.js",
             "/static/js/views/cards.js",
             "/static/js/views/editor.js",
             "/static/js/views/review.js",
+            "/static/js/views/stats.js",
             "/static/vendor/marked.umd.js",
             "/static/vendor/purify.min.js",
             "/static/vendor/hljs/highlight.min.js",
@@ -321,3 +325,51 @@ async def test_frontend_index_and_offline_static_assets_are_served() -> None:
         for asset_path in asset_paths:
             resp = await client.get(asset_path)
             assert resp.status == HTTPStatus.OK, f"Missing asset: {asset_path}"
+
+
+async def test_stats_endpoint_returns_overview_and_validates_params() -> None:
+    """GET /api/stats returns aggregated metrics and handles deck/window filters."""
+    app, _, _ = _build_test_app()
+
+    async with AsyncClient(
+        handler=AsgiHandler(app),
+        base_url="http://testserver",
+    ) as client:
+        deck = (await client.post("/api/decks", json={"name": "Math"})).json
+        card = (
+            await client.post(
+                "/api/cards",
+                json={
+                    "deck_id": deck["id"],
+                    "name": "Integral",
+                    "front": "$\\int x dx$",
+                    "back": "$x^2 / 2 + C$",
+                },
+            )
+        ).json
+        await client.post(
+            f"/api/cards/{card['id']}/review",
+            json={"rating": 4, "review_duration_ms": 1200},
+        )
+
+        stats_resp = await client.get(
+            "/api/stats",
+            params={"deck_id": deck["id"], "days": "14", "forecast_days": "14"},
+        )
+        assert stats_resp.status == HTTPStatus.OK
+        body = stats_resp.json
+        assert body["total_cards"] == 1
+        assert body["reviews_today"] == 1
+        assert body["current_streak_days"] == 1
+        assert body["ratings"]["easy"] == 1
+        assert len(body["daily_reviews"]) == 14
+        assert len(body["forecast"]) == 14
+
+        bad_days = await client.get("/api/stats", params={"days": "0"})
+        assert bad_days.status == HTTPStatus.UNPROCESSABLE_CONTENT
+
+        missing_deck = await client.get(
+            "/api/stats",
+            params={"deck_id": str(uuid4())},
+        )
+        assert missing_deck.status == HTTPStatus.NOT_FOUND

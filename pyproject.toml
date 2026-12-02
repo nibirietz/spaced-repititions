@@ -49,6 +49,9 @@ select = [
     "RUF",
 ]
 
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
 [tool.mypy]
 python_version = "3.14"
 strict = true

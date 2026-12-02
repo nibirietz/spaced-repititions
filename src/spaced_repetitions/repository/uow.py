@@ -10,6 +10,7 @@ from spaced_repetitions.repository.cards import PostgresCardRepository
 from spaced_repetitions.repository.db import Database
 from spaced_repetitions.repository.decks import PostgresDeckRepository
 from spaced_repetitions.repository.reviews import PostgresReviewLogRepository
+from spaced_repetitions.repository.stats import PostgresStatsRepository
 
 
 class PostgresUnitOfWork:
@@ -20,6 +21,7 @@ class PostgresUnitOfWork:
         self.decks = PostgresDeckRepository(conn)
         self.cards = PostgresCardRepository(conn)
         self.reviews = PostgresReviewLogRepository(conn)
+        self.stats = PostgresStatsRepository(conn)
 
 
 class PostgresUnitOfWorkFactory:

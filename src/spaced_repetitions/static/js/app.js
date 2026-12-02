@@ -5,6 +5,7 @@ import { renderCardsView } from "./views/cards.js";
 import { renderDecksView } from "./views/decks.js";
 import { renderEditorView } from "./views/editor.js";
 import { renderReviewView } from "./views/review.js";
+import { renderStatsView } from "./views/stats.js";
 
 let currentCleanup = null;
 
@@ -70,6 +71,13 @@ async function route() {
   if (segments[0] === "cards") {
     setActiveNav("cards");
     currentCleanup = await renderCardsView(root);
+    return;
+  }
+
+  // #/stats
+  if (segments[0] === "stats") {
+    setActiveNav("stats");
+    currentCleanup = await renderStatsView(root);
     return;
   }
 

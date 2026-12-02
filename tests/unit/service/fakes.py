@@ -3,13 +3,14 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import UTC, date, datetime
 from uuid import UUID
 
 from spaced_repetitions.domain.card import (
     CardContent,
     CardFilter,
     CardRecord,
+    CardState,
 )
 from spaced_repetitions.domain.deck import Deck, DeckStats
 from spaced_repetitions.domain.exceptions import (
@@ -17,7 +18,13 @@ from spaced_repetitions.domain.exceptions import (
     NotFoundError,
     StorageError,
 )
-from spaced_repetitions.domain.review import ReviewLog
+from spaced_repetitions.domain.review import Rating, ReviewLog
+from spaced_repetitions.domain.stats import (
+    CardMaturityBreakdown,
+    CardStatsSnapshot,
+    RatingBreakdown,
+    ReviewPeriodStats,
+)
 
 
 @dataclass
@@ -280,6 +287,136 @@ class InMemoryReviewLogRepository:
         )
 
 
+class InMemoryStatsRepository:
+    """In-memory implementation of ``StatsRepository``."""
+
+    def __init__(self, state: InMemoryStoreState) -> None:
+        """Bind repository to shared in-memory state."""
+        self._state = state
+
+    def _filtered_cards(self, deck_id: UUID | None) -> list[CardRecord]:
+        return [
+            card
+            for card in self._state.cards.values()
+            if deck_id is None or card.deck_id == deck_id
+        ]
+
+    def _filtered_reviews(self, deck_id: UUID | None) -> list[ReviewLog]:
+        if deck_id is None:
+            return list(self._state.reviews)
+        card_ids = {card.id for card in self._filtered_cards(deck_id)}
+        return [
+            log for log in self._state.reviews if log.card_id in card_ids
+        ]
+
+    async def get_card_snapshot(
+        self,
+        deck_id: UUID | None,
+        now: datetime,
+    ) -> CardStatsSnapshot:
+        """Compute card maturity and due counts in memory."""
+        cards = self._filtered_cards(deck_id)
+        maturity = CardMaturityBreakdown(
+            new=sum(1 for c in cards if c.schedule.reps == 0),
+            learning=sum(
+                1
+                for c in cards
+                if c.schedule.state is CardState.LEARNING
+                and c.schedule.reps > 0
+            ),
+            young=sum(
+                1
+                for c in cards
+                if c.schedule.state is CardState.REVIEW
+                and (c.schedule.stability or 0.0) < 21.0
+            ),
+            mature=sum(
+                1
+                for c in cards
+                if c.schedule.state is CardState.REVIEW
+                and (c.schedule.stability or 0.0) >= 21.0
+            ),
+            relearning=sum(
+                1 for c in cards if c.schedule.state is CardState.RELEARNING
+            ),
+        )
+        return CardStatsSnapshot(
+            total_cards=len(cards),
+            due_now=sum(1 for c in cards if c.schedule.due_at <= now),
+            maturity=maturity,
+        )
+
+    async def get_forecast_counts(
+        self,
+        deck_id: UUID | None,
+        today: date,
+        end_exclusive: datetime,
+    ) -> dict[date, int]:
+        """Count due cards per UTC day, clamping overdue cards to ``today``."""
+        counts: dict[date, int] = {}
+        for card in self._filtered_cards(deck_id):
+            if card.schedule.due_at < end_exclusive:
+                due_day = max(card.schedule.due_at.astimezone(UTC).date(), today)
+                counts[due_day] = counts.get(due_day, 0) + 1
+        return counts
+
+    async def get_review_period_stats(
+        self,
+        deck_id: UUID | None,
+        since: datetime,
+        until: datetime,
+    ) -> ReviewPeriodStats:
+        """Aggregate review logs within ``[since, until]``."""
+        logs = [
+            log
+            for log in self._filtered_reviews(deck_id)
+            if since <= log.reviewed_at <= until
+        ]
+        daily_counts: dict[date, int] = {}
+        for log in logs:
+            day = log.reviewed_at.astimezone(UTC).date()
+            daily_counts[day] = daily_counts.get(day, 0) + 1
+
+        durations = [
+            log.review_duration_ms
+            for log in logs
+            if log.review_duration_ms is not None
+        ]
+        avg_duration = (
+            round(sum(durations) / len(durations)) if durations else None
+        )
+        review_logs = [
+            log for log in logs if log.state_before is CardState.REVIEW
+        ]
+        return ReviewPeriodStats(
+            daily_counts=daily_counts,
+            ratings=RatingBreakdown(
+                again=sum(1 for log in logs if log.rating is Rating.AGAIN),
+                hard=sum(1 for log in logs if log.rating is Rating.HARD),
+                good=sum(1 for log in logs if log.rating is Rating.GOOD),
+                easy=sum(1 for log in logs if log.rating is Rating.EASY),
+            ),
+            review_state_total=len(review_logs),
+            review_state_passed=sum(
+                1 for log in review_logs if log.rating is not Rating.AGAIN
+            ),
+            average_duration_ms=avg_duration,
+        )
+
+    async def get_active_review_days(
+        self,
+        deck_id: UUID | None,
+        until: datetime,
+    ) -> list[date]:
+        """Return distinct UTC review days up to ``until``, newest first."""
+        days = {
+            log.reviewed_at.astimezone(UTC).date()
+            for log in self._filtered_reviews(deck_id)
+            if log.reviewed_at <= until
+        }
+        return sorted(days, reverse=True)
+
+
 class FakeUnitOfWork:
     """Transactional bundle of in-memory repositories."""
 
@@ -288,6 +425,7 @@ class FakeUnitOfWork:
         self.decks = InMemoryDeckRepository(state)
         self.cards = InMemoryCardRepository(state)
         self.reviews = InMemoryReviewLogRepository(state)
+        self.stats = InMemoryStatsRepository(state)
 
 
 class FakeUnitOfWorkFactory:

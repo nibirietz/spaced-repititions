@@ -91,4 +91,15 @@ export const api = {
       },
     }),
   getReviewHistory: (cardId) => request(`/api/cards/${cardId}/reviews`),
+
+  // Statistics
+  getStats: ({ deckId = null, days = 30, forecastDays = 14 } = {}) => {
+    const params = new URLSearchParams();
+    if (deckId) {
+      params.set("deck_id", deckId);
+    }
+    params.set("days", String(days));
+    params.set("forecast_days", String(forecastDays));
+    return request(`/api/stats?${params.toString()}`);
+  },
 };

@@ -10,17 +10,9 @@ from spaced_repetitions.domain.exceptions import StorageError
 from spaced_repetitions.domain.models import CardContent
 from spaced_repetitions.repository.markdown_codec import (
     BACK_MARKER as BACK_MARKER,
-)
-from spaced_repetitions.repository.markdown_codec import (
     FRONT_MARKER as FRONT_MARKER,
-)
-from spaced_repetitions.repository.markdown_codec import (
     build_card_relative_path as build_card_relative_path,
-)
-from spaced_repetitions.repository.markdown_codec import (
     format_card_markdown as format_card_markdown,
-)
-from spaced_repetitions.repository.markdown_codec import (
     parse_card_markdown as parse_card_markdown,
 )
 

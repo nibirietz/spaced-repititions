@@ -13,6 +13,7 @@ from spaced_repetitions.domain.card import (
 )
 from spaced_repetitions.domain.deck import Deck, DeckStats
 from spaced_repetitions.domain.review import Rating, ReviewLog, ReviewOutcome
+from spaced_repetitions.domain.stats import StatsRepository as StatsRepository
 
 
 class DeckRepository(Protocol):
@@ -116,6 +117,10 @@ class UnitOfWork(Protocol):
     @property
     def reviews(self) -> ReviewLogRepository:
         """Return the transactional review log repository."""
+
+    @property
+    def stats(self) -> StatsRepository:
+        """Return the transactional statistics repository."""
 
 
 class UnitOfWorkFactory(Protocol):
