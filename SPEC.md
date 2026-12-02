@@ -12,6 +12,11 @@
 - **yoyo-migrations** (SQL-миграции)
 - **fsrs** (`py-fsrs`) — алгоритм интервального повторения
 
+### Инфраструктура и запуск
+- **Docker Compose** (`Dockerfile` + `docker-compose.yml` + `.env`):
+  - `postgres` — PostgreSQL 18 (`postgres:18-alpine`, том `postgres_data`, `healthcheck`);
+  - `app` — Python 3.14-slim + `uv`, при старте автоматически применяет SQL-миграции `yoyo` и запускает `uvicorn` на порту `8000` (`${APP_PORT:-8000}:8000`), монтирует `./data/cards:/app/data/cards` для хранения `.md`-файлов на хосте.
+
 ### Качество кода и тестирование
 - **ruff**
 - **mypy** (strict)
@@ -67,6 +72,7 @@ src/
     ├── main.py
     ├── domain/
     │   ├── models.py          # Доменные сущности и value objects
+    │   ├── stats.py           # Модели и порт статистики
     │   ├── exceptions.py      # Доменные исключения
     │   ├── ports.py           # Protocol-интерфейсы репозиториев, хранилища и планировщика
     │   └── scheduler.py       # FsrsScheduler (обёртка над py-fsrs)
@@ -75,20 +81,23 @@ src/
     │   ├── decks.py           # PostgresDeckRepository
     │   ├── cards.py           # PostgresCardRepository
     │   ├── reviews.py         # PostgresReviewLogRepository
+    │   ├── stats.py           # PostgresStatsRepository (SQL-агрегации)
+    │   ├── uow.py             # PostgresUnitOfWork / Factory
     │   └── markdown_store.py  # Чтение/запись/удаление .md-файлов
     ├── service/
     │   ├── decks.py           # DeckService
     │   ├── cards.py           # CardService (координация PG + .md)
-    │   └── review.py          # ReviewService (выдача следующей карточки, FSRS, лог)
+    │   ├── review.py          # ReviewService (выдача следующей карточки, FSRS, лог)
+    │   └── stats.py           # StatsService (streak, retention, прогноз, зрелость)
     ├── api/
     │   ├── schemas.py         # Pydantic-схемы запросов и ответов
     │   ├── dependencies.py    # FastAPI DI
     │   ├── errors.py          # Маппинг доменных исключений в HTTP-коды
-    │   └── router.py          # HTTP-роуты
+    │   └── router.py          # HTTP-роуты (decks, cards, stats)
     └── static/                # Frontend (HTML/CSS/ES-JS + локальные vendor-библиотеки)
         ├── index.html
         ├── css/
-        ├── js/
+        ├── js/                # api.js, markdown.js, charts.js, ui.js, views/
         └── vendor/            # marked, DOMPurify, highlight.js, KaTeX (оффлайн)
 tests/
 ├── unit/
