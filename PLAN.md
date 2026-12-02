@@ -140,9 +140,23 @@
 
 ---
 
+## Этап 9. Расширение для Firefox (`firefox-extension/`)
+
+- [x] Обсудить архитектуру, источник перевода, UX и обновить [SPEC.md](./SPEC.md) и [PLAN.md](./PLAN.md).
+- [ ] Создать каркас расширения Manifest V3: `firefox-extension/manifest.json`, иконку `icons/icon.svg`, права (`contextMenus`, `storage`, `activeTab`, `host_permissions`), команду хоткея `Alt+T`.
+- [ ] Реализовать чистые модули и покрыть их юнит-тестами (`node --test`):
+  - `src/translator.js` — перевод через Google Translate endpoint + fallback на MyMemory с извлечением альтернатив;
+  - `src/card_builder.js` — извлечение контекстного предложения и сборка Markdown-полей `front`/`back`/`tags` для `POST /api/cards`.
+- [ ] Реализовать `src/background.js`: контекстное меню ПКМ, обработка хоткея `Alt+T`, запросы перевода и общение с локальным FastAPI (`GET /api/decks`, `POST /api/cards`).
+- [ ] Реализовать `src/content.js`: получение выделения и контекста, всплывающий попап в Shadow DOM (светлая/тёмная тема, редактирование перевода, чипы альтернатив, выбор колоды, теги, галочка контекста, `Enter`/`Esc`).
+- [ ] Реализовать окно настроек (`src/popup.html`, `src/popup.css`, `src/popup.js`): URL сервера, проверка связи, колода/языки/теги по умолчанию.
+- [ ] Подключить `firefox-extension/` в `biome.json`, написать инструкцию по установке в `firefox-extension/README.md` и прогнать все проверки (`node --test`, `biome`, `pytest`, `ruff`, `mypy`, `flake8`).
+
+---
+
 ## Идеи на будущее (бэклог)
 
-- [ ] **Расширение (плагин) для Firefox:** выделение любого слова/фразы на странице → получение перевода → мгновенное сохранение в новую карточку через локальный API (`POST /api/cards`), с возможностью выбрать целевую колоду (и, опционально, сохранить контекст/предложение).
+- *(пока пусто)*
 
 ---
 
@@ -156,5 +170,6 @@ uv run pytest tests/integration
 uv run ruff check .
 uv run mypy src tests
 uv run flake8 src
-npx --yes @biomejs/biome check src/spaced_repetitions/static
+npx --yes @biomejs/biome check src/spaced_repetitions/static firefox-extension
+node --test firefox-extension/tests/*.test.mjs
 ```
