@@ -113,7 +113,7 @@ src/
 firefox-extension/             # Плагин для Firefox (Manifest V3, без сборки)
 ├── manifest.json
 ├── icons/
-├── src/                       # background.js, content.js, translator.js, card_builder.js, popup.*
+├── src/                       # background.js, content.js, translator.mjs, card_builder.mjs, settings.mjs, popup.*
 └── tests/                     # Юнит-тесты чистых модулей (node --test)
 tests/
 ├── unit/

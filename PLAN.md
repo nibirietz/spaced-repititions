@@ -143,14 +143,14 @@
 ## Этап 9. Расширение для Firefox (`firefox-extension/`)
 
 - [x] Обсудить архитектуру, источник перевода, UX и обновить [SPEC.md](./SPEC.md) и [PLAN.md](./PLAN.md).
-- [ ] Создать каркас расширения Manifest V3: `firefox-extension/manifest.json`, иконку `icons/icon.svg`, права (`contextMenus`, `storage`, `activeTab`, `host_permissions`), команду хоткея `Alt+T`.
-- [ ] Реализовать чистые модули и покрыть их юнит-тестами (`node --test`):
-  - `src/translator.js` — перевод через Google Translate endpoint + fallback на MyMemory с извлечением альтернатив;
-  - `src/card_builder.js` — извлечение контекстного предложения и сборка Markdown-полей `front`/`back`/`tags` для `POST /api/cards`.
-- [ ] Реализовать `src/background.js`: контекстное меню ПКМ, обработка хоткея `Alt+T`, запросы перевода и общение с локальным FastAPI (`GET /api/decks`, `POST /api/cards`).
-- [ ] Реализовать `src/content.js`: получение выделения и контекста, всплывающий попап в Shadow DOM (светлая/тёмная тема, редактирование перевода, чипы альтернатив, выбор колоды, теги, галочка контекста, `Enter`/`Esc`).
-- [ ] Реализовать окно настроек (`src/popup.html`, `src/popup.css`, `src/popup.js`): URL сервера, проверка связи, колода/языки/теги по умолчанию.
-- [ ] Подключить `firefox-extension/` в `biome.json`, написать инструкцию по установке в `firefox-extension/README.md` и прогнать все проверки (`node --test`, `biome`, `pytest`, `ruff`, `mypy`, `flake8`).
+- [x] Создать каркас расширения Manifest V3: `firefox-extension/manifest.json`, иконку `icons/icon.svg`, права (`contextMenus`, `storage`, `activeTab`, `host_permissions`), команду хоткея `Alt+T`.
+- [x] Реализовать чистые модули и покрыть их юнит-тестами (`node --test`):
+  - `src/translator.mjs` — перевод через Google Translate endpoint + fallback на MyMemory с извлечением альтернатив;
+  - `src/card_builder.mjs` — извлечение контекстного предложения и сборка Markdown-полей `front`/`back`/`tags` для `POST /api/cards`.
+- [x] Реализовать `src/background.js`: контекстное меню ПКМ, обработка хоткея `Alt+T`, запросы перевода и общение с локальным FastAPI (`GET /api/decks`, `POST /api/cards`).
+- [x] Реализовать `src/content.js`: получение выделения и контекста, всплывающий попап в Shadow DOM (светлая/тёмная тема, редактирование перевода, чипы альтернатив, выбор колоды, теги, галочка контекста, `Enter`/`Esc`).
+- [x] Реализовать окно настроек (`src/popup.html`, `src/popup.css`, `src/popup.js`): URL сервера, проверка связи, колода/языки/теги по умолчанию.
+- [x] Подключить `firefox-extension/` в `biome.json`, написать инструкцию по установке в `firefox-extension/README.md` и прогнать все проверки (`node --test`, `biome`, `pytest`, `ruff`, `mypy`, `flake8`).
 
 ---
 

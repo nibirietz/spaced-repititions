@@ -8,7 +8,8 @@
   "files": {
     "includes": [
       "src/spaced_repetitions/static/**",
-      "!src/spaced_repetitions/static/vendor/**"
+      "!src/spaced_repetitions/static/vendor/**",
+      "firefox-extension/**"
     ]
   },
   "formatter": {

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spaced Repetitions — Настройки</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <span class="badge">SR</span>
+      <div>
+        <h1 class="title">Spaced Repetitions</h1>
+        <p class="subtitle">ПКМ по слову или <kbd>Alt+T</kbd></p>
+      </div>
+    </header>
+
+    <form id="settings-form" class="form">
+      <label class="field">
+        <span class="label">URL локального сервера</span>
+        <div class="url-row">
+          <input
+            id="api-url"
+            class="input"
+            type="url"
+            required
+            placeholder="http://127.0.0.1:8000"
+          />
+          <button id="check-btn" type="button" class="btn">Проверить</button>
+        </div>
+      </label>
+
+      <div id="connection-status" class="status"></div>
+
+      <label class="field">
+        <span class="label">Колода по умолчанию</span>
+        <select id="default-deck" class="select">
+          <option value="">Загрузите колоды кнопкой «Проверить»</option>
+        </select>
+      </label>
+
+      <div class="row-2">
+        <label class="field">
+          <span class="label">Язык оригинала</span>
+          <input id="source-lang" class="input" value="auto" />
+        </label>
+        <label class="field">
+          <span class="label">Язык перевода</span>
+          <input id="target-lang" class="input" value="ru" />
+        </label>
+      </div>
+
+      <label class="field">
+        <span class="label">Теги по умолчанию (через запятую)</span>
+        <input id="default-tags" class="input" placeholder="firefox, vocab" />
+      </label>
+
+      <label class="checkbox-row">
+        <input id="include-context" type="checkbox" checked />
+        <span>Добавлять контекстное предложение по умолчанию</span>
+      </label>
+
+      <div class="footer">
+        <span id="save-status" class="status"></span>
+        <button type="submit" class="btn btn--primary">Сохранить</button>
+      </div>
+    </form>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

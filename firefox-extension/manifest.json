@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Spaced Repetitions — Quick Translate",
+  "version": "0.1.0",
+  "description": "Выделите слово на странице, получите перевод и сохраните карточку в локальный Spaced Repetitions (FSRS).",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "spaced-repetitions@local",
+      "strict_min_version": "115.0"
+    }
+  },
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "permissions": ["contextMenus", "storage", "activeTab", "scripting"],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://translate.googleapis.com/*",
+    "https://api.mymemory.translated.net/*"
+  ],
+  "background": {
+    "scripts": ["src/background.js"],
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Spaced Repetitions — Настройки",
+    "default_popup": "src/popup.html",
+    "default_icon": {
+      "48": "icons/icon.svg"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["src/content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "translate-selection": {
+      "suggested_key": {
+        "default": "Alt+T"
+      },
+      "description": "Перевести выделенный текст и добавить карточку"
+    }
+  }
+}
