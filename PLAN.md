@@ -42,16 +42,16 @@
 
 ## Этап 2. Слой `domain/`
 
-- [ ] Реализовать `src/spaced_repetitions/domain/models.py`:
+- [x] Реализовать `src/spaced_repetitions/domain/models.py`:
   - иммутабельные модели (`dataclass(frozen=True, slots=True)`): `Deck`, `DeckStats`, `Card`, `CardContent`, `CardSchedule`, `ReviewLog`;
   - перечисления: `CardState`, `Rating`.
-- [ ] Реализовать `src/spaced_repetitions/domain/exceptions.py`:
+- [x] Реализовать `src/spaced_repetitions/domain/exceptions.py`:
   - `DomainError`, `NotFoundError`, `ConflictError`, `StorageError`, `ValidationError`.
-- [ ] Описать `Protocol`-интерфейсы в `src/spaced_repetitions/domain/ports.py`:
+- [x] Описать `Protocol`-интерфейсы в `src/spaced_repetitions/domain/ports.py`:
   - `DeckRepository`, `CardRepository`, `ReviewLogRepository`, `CardContentStorage`, `Scheduler`, `UnitOfWork` / транзакционный порт.
-- [ ] Реализовать `src/spaced_repetitions/domain/scheduler.py`:
+- [x] Реализовать `src/spaced_repetitions/domain/scheduler.py`:
   - `FsrsScheduler` поверх `py-fsrs` с конвертацией между доменными моделями и структурами библиотеки.
-- [ ] Написать юнит-тесты для `domain/` (`tests/unit/domain/`):
+- [x] Написать юнит-тесты для `domain/` (`tests/unit/domain/`):
   - проверка пересчёта FSRS для всех оценок (`again`, `hard`, `good`, `easy`);
   - рост интервалов, обработка lapses, детерминированность по переданному `now`.
 
@@ -96,6 +96,12 @@
 
 - [ ] Выбрать стек фронтенда и обновить [SPEC.md](./SPEC.md).
 - [ ] Реализовать интерфейс управления колодами, редактор Markdown-карточек и экран повторения FSRS.
+
+---
+
+## Идеи на будущее (бэклог)
+
+- [ ] **Расширение (плагин) для Firefox:** выделение любого слова/фразы на странице → получение перевода → мгновенное сохранение в новую карточку через локальный API (`POST /api/cards`), с возможностью выбрать целевую колоду (и, опционально, сохранить контекст/предложение).
 
 ---
 

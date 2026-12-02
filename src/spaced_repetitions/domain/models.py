@@ -10,3 +10,4 @@ from spaced_repetitions.domain.deck import Deck as Deck
 from spaced_repetitions.domain.deck import DeckStats as DeckStats
 from spaced_repetitions.domain.review import Rating as Rating
 from spaced_repetitions.domain.review import ReviewLog as ReviewLog
+from spaced_repetitions.domain.review import ReviewOutcome as ReviewOutcome

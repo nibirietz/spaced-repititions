@@ -5,7 +5,7 @@ from datetime import datetime
 from enum import IntEnum
 from uuid import UUID
 
-from spaced_repetitions.domain.card import CardState
+from spaced_repetitions.domain.card import CardSchedule, CardState
 
 
 class Rating(IntEnum):
@@ -15,6 +15,14 @@ class Rating(IntEnum):
     HARD = 2
     GOOD = 3
     EASY = 4
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewOutcome:
+    """Updated card schedule and computed interval produced by a scheduler."""
+
+    schedule: CardSchedule
+    scheduled_days: int
 
 
 @dataclass(frozen=True, slots=True)
